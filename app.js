@@ -40,7 +40,7 @@ const ALLERGENS=['gluten','dairy','nuts','eggs','seafood'];
 
 /* ---------- API (Supabase RPC or local demo) ---------- */
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
-async function rpc(fn,args){const r=await fetch(CFG.SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+CFG.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+async function rpc(fn,args){const r=await fetch(CFG.SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.SUPABASE_KEY,...(CFG.SUPABASE_KEY.startsWith('eyJ')?{Authorization:'Bearer '+CFG.SUPABASE_KEY}:{}),'Content-Type':'application/json'},body:JSON.stringify(args||{})});
  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||r.status)}return r.json()}
 const demo={
  db(){let d=ls.get('demo_db');if(!d){d={menu:SAMPLE.menu,settings:SAMPLE.settings,orders:[],secret:{pins:{owner:'1234',kitchen:'2222',driver:'3333'}}};ls.set('demo_db',d)}return d},
