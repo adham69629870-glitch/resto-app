@@ -20,6 +20,7 @@ const D={
  prep:['Start preparing','ابدأ التحضير'],ready:['Mark ready','جاهز'],out:['Out for delivery','خرج للتوصيل'],done:['Delivered','تم التسليم'],cancel:['Cancel','إلغاء'],
  enter:['Enter customer code','ادخل كود العميل'],wrong:['Wrong code','الكود غلط'],ok:['Done','تم'],close:['Close','إغلاق'],qr:['Table QR links','روابط QR للترابيز'],
 };
+const ph=v=>!v||/yourname|0{7,}/.test(String(v));const setupNeeded=()=>ph(pub.settings.wa_num);
 const t=k=>(D[k]||[k,k])[lang==='ar'?1:0];
 const EGP=n=>(Math.round(n*100)/100)+(lang==='ar'?' ج.م':' EGP');
 const L=(o,f)=>o[f+(lang==='ar'?'_ar':'_en')]||o[f+'_ar']||o[f+'_en']||'';
@@ -66,7 +67,7 @@ const sname=()=>L(pub.settings,'name')||'Restaurant';
 const unit=l=>l.price;
 const cartSub=()=>cart.reduce((s,l)=>s+l.price*l.qty,0);
 function feeFor(type,area){const s=pub.settings;if(type!=='delivery')return 0;if(s.free_over&&cartSub()>=s.free_over)return 0;const a=(s.areas||[]).find(x=>x.n===area);return a?a.f:(s.fee||0)}
-const hdr=(title,extra='')=>`<header><h1>${esc(title)}</h1>${extra}<button data-a="lang">${lang==='ar'?'EN':'عربي'}</button></header>`;
+const hdr=(title,extra='')=>`<header><h1>${esc(title)}</h1>${extra}<button data-a="lang">${lang==='ar'?'EN':'عربي'}</button></header>${setupNeeded()?`<div style="background:#fef08a;color:#713f12;padding:6px 12px;font-size:13px;text-align:center">🧪 ${lang==='ar'?'نسخة تجريبية: الطلبات مش حقيقية ولا هتوصل لحد':'DEMO version: orders are not real and go to nobody'}</div>`:''}`;
 const sw=(h,fn)=>{stop();$('#app').innerHTML=h;fn&&fn()};
 
 /* ---------- router ---------- */
@@ -135,9 +136,9 @@ function cartModal(){
  ${type==='dine'?`<input id="tb" placeholder="${t('table')}" value="${esc(tbl)}">`:''}
  <label>${t('eta')}: ~${s.eta||30} ${t('min')}</label>
  <select id="wh"><option value="">${t('now')}</option><option value="later">${t('later')}</option></select><input id="wt" type="time" style="display:none">
- <label>${t('pay')}</label><div class="tabs" id="pays">${[s.cod!==false&&'cod',s.instapay&&'instapay',s.vcash&&'vcash'].filter(Boolean).map((x,i)=>`<span class="chip ${(prof.pay||'cod')===x||(i===0&&!prof.pay)?'on':''}" data-py="${x}">${t(x)}</span>`).join('')}</div><div id="pinfo"></div>
- <div id="sums"></div><div class="row" style="margin-top:8px"><button class="p sp" id="go">${s.wa_on&&s.wa_mode!=='auto'?'💬 '+(lang==='ar'?'اطلب وابعت على واتساب':'Order & send on WhatsApp'):t('order')}</button></div>`);
- let pay=[s.cod!==false&&'cod',s.instapay&&'instapay',s.vcash&&'vcash'].filter(Boolean).includes(prof.pay)?prof.pay:([s.cod!==false&&'cod',s.instapay&&'instapay',s.vcash&&'vcash'].filter(Boolean)[0]);let shot='';
+ <label>${t('pay')}</label><div class="tabs" id="pays">${[s.cod!==false&&'cod',!ph(s.instapay)&&'instapay',!ph(s.vcash)&&'vcash'].filter(Boolean).map((x,i)=>`<span class="chip ${(prof.pay||'cod')===x||(i===0&&!prof.pay)?'on':''}" data-py="${x}">${t(x)}</span>`).join('')}</div><div id="pinfo"></div>
+ <div id="sums"></div><div class="row" style="margin-top:8px"><button class="p sp" id="go">${s.wa_on&&s.wa_mode!=='auto'&&!ph(s.wa_num)?'💬 '+(lang==='ar'?'اطلب وابعت على واتساب':'Order & send on WhatsApp'):t('order')}</button></div>`);
+ let pay=[s.cod!==false&&'cod',!ph(s.instapay)&&'instapay',!ph(s.vcash)&&'vcash'].filter(Boolean).includes(prof.pay)?prof.pay:([s.cod!==false&&'cod',!ph(s.instapay)&&'instapay',!ph(s.vcash)&&'vcash'].filter(Boolean)[0]);let shot='';
  const area=()=>el.querySelector('#ar')?el.querySelector('#ar').value:'';
  const sums=()=>{const f=feeFor(type,area());el.querySelector('#sums').innerHTML=`<div class="row"><span class="sp">${t('sub')}</span>${EGP(cartSub())}</div>${f?`<div class="row"><span class="sp">${t('fee')}</span>${EGP(f)}</div>`:''}<div class="row"><b class="sp">${t('total')}</b><b>${EGP(cartSub()+f)}</b></div>`;
   const pi=el.querySelector('#pinfo');if(pay==='cod')pi.innerHTML='';else{const to=pay==='instapay'?s.instapay:s.vcash;pi.innerHTML=`<div class="card" style="background:#f0fdf4">${t('sendto')}: <b dir="ltr">${esc(to)}</b><br><b>${EGP(cartSub()+f)}</b><input id="rf" placeholder="${t('ref')}"><label>${t('shot')}</label><input id="sh" type="file" accept="image/*"></div>`;
@@ -158,11 +159,11 @@ function cartModal(){
   const f=feeFor(type,area());const o={name,phone,type,address:type==='delivery'?((area()?area()+' - ':'')+(prof.addr||'')):'',lat:type==='delivery'?prof.lat||null:null,lon:type==='delivery'?prof.lon||null:null,
    table:type==='dine'?el.querySelector('#tb').value:'',items:cart.map(l=>({name:l.name,qty:l.qty,price:l.price,note:l.note})),subtotal:cartSub(),fee:f,total:cartSub()+f,pay,
    payref:el.querySelector('#rf')?el.querySelector('#rf').value:'',payshot:shot,when:el.querySelector('#wh').value?el.querySelector('#wt').value:'',lang};
-  const btn=el.querySelector('#go');btn.disabled=true;const wopen=pub.settings.wa_on&&pub.settings.wa_mode!=='auto'&&pub.settings.wa_num?window.open('about:blank','_blank'):null;
+  const btn=el.querySelector('#go');btn.disabled=true;const wopen=pub.settings.wa_on&&pub.settings.wa_mode!=='auto'&&!ph(pub.settings.wa_num)?window.open('about:blank','_blank'):null;
   try{const r=await api('place_order',{o});ls.set('last',{items:o.items.map(i=>({...i}))});ls.set('stamps',ls.get('stamps',0)+1);ls.set('myorders',[r.id,...ls.get('myorders',[])].slice(0,10));
    const codes=ls.get('codes',{});codes[r.id]=r.code;ls.set('codes',codes);
    const pn=pay==='cod'?t('cod'):t(pay);const txt=`${lang==='ar'?'طلب جديد':'New order'} #${r.no}\n`+o.items.map(i=>`${i.qty}x ${i.name}${i.note?' ['+i.note+']':''} = ${i.price*i.qty}`).join('\n')+`\n${t('fee')}: ${f}\n${t('total')}: ${o.total} EGP\n${t('pay')}: ${pn}${o.payref?' ('+o.payref+')':''}\n${t(type)}${o.table?' #'+o.table:''}${o.when?' @'+o.when:''}\n${name} ${phone}\n${o.address}${o.lat?'\nhttps://maps.google.com/?q='+o.lat+','+o.lon:''}`;
-   if(pub.settings.wa_on&&pub.settings.wa_mode!=='auto'&&pub.settings.wa_num){const u='https://wa.me/'+pub.settings.wa_num+'?text='+encodeURIComponent(txt);ls.set('wa_'+r.id,u);if(wopen)wopen.location=u}
+   if(pub.settings.wa_on&&pub.settings.wa_mode!=='auto'&&!ph(pub.settings.wa_num)){const u='https://wa.me/'+pub.settings.wa_num+'?text='+encodeURIComponent(txt);ls.set('wa_'+r.id,u);if(wopen)wopen.location=u}
    cart=[];saveCart();location.hash='#/track/'+r.id;closeModal()}catch(e){if(wopen)wopen.close();btn.disabled=false;toast('Error: '+e.message)}};
 }
 
@@ -215,7 +216,7 @@ function owner(){loginBox('owner',async p=>{
  const draw=async()=>{
   let orders=[];try{orders=await api('staff_orders',{r:'owner',p})}catch(e){delete pinStore.owner;ls.set('pins',pinStore);return owner()}
   const s=pub.settings;ownerCache={p,orders};
-  const tabs=['orders','menu','settings','report'];const tn={orders:t('orders'),menu:t('menu'),settings:t('settings'),report:t('report')};
+  const tabs=['orders','menu','settings','report'];const warn=setupNeeded()?`<div class="card" style="background:#fef9c3">⚠️ ${lang==='ar'?'محتاج إعداد: ادخل الإعدادات واكتب رقم واتساب حقيقي وإنستا باي وفودافون كاش. لحد ما تعمل كده طرق الدفع الإلكتروني وواتساب مقفولة.':'Setup needed: enter real WhatsApp, InstaPay and Vodafone Cash numbers in Settings. Until then online payment and WhatsApp stay off.'}</div>`:'';const tn={orders:t('orders'),menu:t('menu'),settings:t('settings'),report:t('report')};
   let body='';
   if(otab==='orders')body=orders.slice(0,60).map(o=>`<div class="card"><div class="row"><b class="sp">#${o.no} · ${t('s_'+o.status)}</b><b>${EGP(o.total)}</b></div>
    <div class="g">${esc(o.name)} ${esc(o.phone)} · ${t(o.type)} · ${new Date(o.created).toLocaleString()}</div>${o.items.map(i=>`<div>${i.qty}× ${esc(i.name)}</div>`).join('')}
@@ -238,7 +239,7 @@ function owner(){loginBox('owner',async p=>{
   if(otab==='report'){const ok=orders.filter(o=>o.status!=='cancelled');const day=new Date().toDateString();const today=ok.filter(o=>new Date(o.created).toDateString()===day);
    const cnt={};ok.forEach(o=>o.items.forEach(i=>cnt[i.name]=(cnt[i.name]||0)+i.qty));const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
    body=`<div class="card"><div class="row"><span class="sp">${lang==='ar'?'اليوم':'Today'}</span><b>${EGP(today.reduce((a,o)=>a+o.total,0))}</b> <span class="g">(${today.length})</span></div><div class="row"><span class="sp">${lang==='ar'?'الكل':'All'}</span><b>${EGP(ok.reduce((a,o)=>a+o.total,0))}</b> <span class="g">(${ok.length})</span></div></div><div class="card"><b>${lang==='ar'?'الأكثر مبيعا':'Top items'}</b>${top.map(x=>`<div class="row"><span class="sp">${esc(x[0])}</span>${x[1]}</div>`).join('')}</div>`}
-  $('#app').innerHTML=`${hdr(sname()+' · '+(lang==='ar'?'المدير':'Owner'))}<main><div class="tabs">${tabs.map(x=>`<span class="chip ${otab===x?'on':''}" data-a="otab" data-v="${x}">${tn[x]}</span>`).join('')}</div>${body}</main>`};
+  $('#app').innerHTML=`${hdr(sname()+' · '+(lang==='ar'?'المدير':'Owner'))}<main>${warn}<div class="tabs">${tabs.map(x=>`<span class="chip ${otab===x?'on':''}" data-a="otab" data-v="${x}">${tn[x]}</span>`).join('')}</div>${body}</main>`};
  window.__odraw=draw;await draw();if(otab==='orders')poll=setInterval(()=>{if(otab==='orders'&&!document.querySelector('.modal'))draw()},5000)})}
 function itemEditor(id){
  const m=pub.menu.find(x=>x.id===id)||{id:'m'+Date.now(),cat:'',name_ar:'',name_en:'',price:0,sizes:[],addons:[],tags:[],allergens:[]};
