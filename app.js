@@ -128,6 +128,7 @@ function cartModal(){
  if(!cart.length){modal(`<p>${t('empty')}</p>`);return}
  const s=pub.settings;const type=prof.type||'delivery';const tbl=new URLSearchParams(location.search).get('t')||'';
  const el=modal(`<h3>${t('cart')}</h3>
+ ${setupNeeded()?`<div class="card" style="background:#fef08a;color:#713f12;font-size:13px">🧪 ${lang==='ar'?'نسخة تجريبية: استخدم بيانات وهمية (اسم ورقم وعنوان غير حقيقيين). الطلب مش هيوصل لحد.':'Demo: use fictional details (fake name, phone and address). The order will not reach anyone.'}</div>`:''}
  ${cart.map((l,i)=>`<div class="row" style="margin:6px 0"><div class="sp">${esc(l.name)}<div class="g">${esc(l.note)}</div></div><div class="qty"><button data-i="${i}" data-d="-1">−</button><b>${l.qty}</b><button data-i="${i}" data-d="1">+</button></div><b>${EGP(l.price*l.qty)}</b></div>`).join('')}
  <button class="s" id="shr">🔗 ${t('share')}</button><hr>
  <div class="tabs">${['delivery','pickup','dine'].map(x=>`<span class="chip ${type===x?'on':''}" data-ty="${x}">${t(x)}</span>`).join('')}</div>
